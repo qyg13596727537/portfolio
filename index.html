@@ -1,0 +1,1790 @@
+﻿﻿﻿﻿﻿﻿﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>秦耀刚 - 视觉特效合成师 | Visual Effects Artist</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-color: #00f0ff;
+            --secondary-color: #7b2dff;
+            --accent-color: #ff006e;
+            --bg-dark: #0a0a0f;
+            --text-light: #ffffff;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-light);
+            overflow-x: hidden;
+            cursor: none;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            letter-spacing: 0.01em;
+        }
+
+        /* Custom Cursor */
+        .cursor-dot {
+            position: fixed;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: white;
+            pointer-events: none;
+            z-index: 10000;
+            transform: translate(-50%, -50%);
+            will-change: left, top;
+        }
+
+        .cursor-ring {
+            position: fixed;
+            width: 40px;
+            height: 40px;
+            border: 1.5px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 9999;
+            transform: translate(-50%, -50%);
+            transition: width 0.3s ease, height 0.3s ease, border-color 0.3s ease;
+            will-change: left, top;
+        }
+
+        .cursor-ring.hover {
+            width: 55px;
+            height: 55px;
+            border-color: rgba(255, 255, 255, 0.6);
+        }
+
+        /* Loading Screen - Fast & Stylish */
+        .loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 10001;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .loading-screen.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .loader-content {
+            text-align: center;
+        }
+
+        .loader-name {
+            font-size: clamp(2rem, 6vw, 4rem);
+            font-weight: 800;
+            letter-spacing: 0.15em;
+            color: #fff;
+            margin-bottom: 50px;
+            overflow: hidden;
+        }
+
+        .loader-name span {
+            display: inline-block;
+            opacity: 0;
+            transform: translateY(100%) rotateX(-90deg);
+            animation: nameReveal 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .loader-name span:nth-child(1) { animation-delay: 0.12s; }
+        .loader-name span:nth-child(2) { animation-delay: 0.24s; }
+        .loader-name span:nth-child(3) { animation-delay: 0.36s; }
+        .loader-name span:nth-child(4) { animation-delay: 0.48s; }
+        .loader-name span:nth-child(5) { animation-delay: 0.6s; }
+        .loader-name span:nth-child(6) { animation-delay: 0.72s; }
+        .loader-name span:nth-child(7) { animation-delay: 0.84s; }
+        .loader-name span:nth-child(8) { animation-delay: 0.96s; }
+
+        @keyframes nameReveal {
+            to {
+                opacity: 1;
+                transform: translateY(0) rotateX(0);
+            }
+        }
+
+        .loader-progress {
+            width: 200px;
+            height: 1px;
+            background: rgba(255, 255, 255, 0.1);
+            position: relative;
+            margin: 0 auto 30px;
+            overflow: hidden;
+        }
+
+        .loader-progress::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 100%;
+            width: 0%;
+            background: #fff;
+            animation: progressFill 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.8s forwards;
+        }
+
+        @keyframes progressFill {
+            to { width: 100%; }
+        }
+
+        .loader-text {
+            font-size: 11px;
+            letter-spacing: 0.4em;
+            color: rgba(255, 255, 255, 0.4);
+            text-transform: uppercase;
+            opacity: 0;
+            animation: fadeInLoader 0.5s ease 0.8s forwards;
+        }
+
+        @keyframes fadeInLoader {
+            to { opacity: 1; }
+        }
+
+        .loader-percent {
+            font-size: 10px;
+            letter-spacing: 0.3em;
+            color: rgba(255, 255, 255, 0.25);
+            margin-top: 15px;
+            font-family: 'Courier New', monospace;
+        }
+
+        /* 背景视频 */
+        .background-video {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: -2;
+            filter: brightness(0.5);
+            opacity: 0.8;
+        }
+
+        /* 底部弥散渐变背景 */
+        .gradient-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            background: 
+                /* 顶部微光 */
+                radial-gradient(ellipse 80% 50% at 50% 0%, rgba(30, 30, 60, 0.15) 0%, transparent 50%),
+                /* 底部主渐变 */
+                linear-gradient(to bottom, transparent 0%, transparent 30%, rgba(10, 10, 15, 0.4) 60%, rgba(15, 15, 25, 0.8) 100%),
+                /* 左侧弥散光点 */
+                radial-gradient(ellipse 60% 40% at 20% 70%, rgba(50, 40, 80, 0.25) 0%, transparent 50%),
+                /* 右侧弥散光点 */
+                radial-gradient(ellipse 60% 40% at 80% 60%, rgba(40, 50, 70, 0.2) 0%, transparent 50%),
+                /* 中心下方柔和光晕 */
+                radial-gradient(ellipse 100% 60% at 50% 100%, rgba(25, 25, 45, 0.35) 0%, transparent 60%);
+            pointer-events: none;
+            animation: gradientShift 15s ease-in-out infinite;
+        }
+
+        @keyframes gradientShift {
+            0%, 100% {
+                background-position: 0% 0%, 0% 0%, 20% 70%, 80% 60%, 50% 100%;
+            }
+            50% {
+                background-position: 0% 10%, 0% 10%, 25% 75%, 75% 55%, 50% 95%;
+            }
+        }
+
+        /* Three.js Canvas */
+        #particles-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+
+        /* Hero Section - American Style Layout */
+        .hero-section {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            z-index: 1;
+            padding: 60px 120px;
+            perspective: 2000px;
+        }
+
+        .hero-layout {
+            display: grid;
+            grid-template-columns: 1fr 4fr 1fr;
+            gap: 80px;
+            align-items: start;
+            max-width: 1400px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        /* Left Column - Meta Info */
+        .hero-left {
+            padding-top: 20px;
+        }
+
+        .hero-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            opacity: 0;
+            animation: fadeInLeft 1.2s ease-out 4.5s forwards;
+        }
+
+        .meta-date {
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.3em;
+            color: rgba(255, 255, 255, 0.4);
+            font-family: 'Courier New', monospace;
+        }
+
+        .meta-line {
+            width: 40px;
+            height: 1px;
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .meta-year {
+            font-size: 0.7rem;
+            letter-spacing: 0.2em;
+            color: rgba(255, 255, 255, 0.5);
+            text-transform: uppercase;
+        }
+
+        /* Center Column - Main Content */
+        .hero-center {
+            text-align: left;
+        }
+
+        .hero-kicker {
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 0.4em;
+            color: rgba(255, 255, 255, 0.45);
+            text-transform: uppercase;
+            margin-bottom: 30px;
+            opacity: 0;
+            animation: fadeInUp 1s ease-out 4.2s forwards;
+        }
+
+        .name-title {
+            font-size: clamp(5rem, 14vw, 12rem);
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            line-height: 1.05;
+            margin-bottom: 16px;
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            transform-style: preserve-3d;
+            white-space: nowrap;
+        }
+
+        .name-subtitle {
+            font-size: clamp(0.9rem, 2.5vw, 1.2rem);
+            font-weight: 400;
+            letter-spacing: 0.3em;
+            color: rgba(255, 255, 255, 0.5);
+            margin-bottom: 30px;
+            text-transform: uppercase;
+            opacity: 0;
+            animation: fadeInUp 1s ease-out 2.5s forwards;
+        }
+
+        .name-char {
+            display: inline-block;
+            opacity: 0;
+            filter: blur(30px);
+            transform: scale(2) translateY(100px) rotateX(25deg) rotateY(15deg);
+            color: white;
+        }
+
+        .name-char.animate {
+            animation: charReveal 2.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes charReveal {
+            0% {
+                opacity: 0;
+                filter: blur(30px);
+                transform: scale(2) translateY(100px) rotateX(25deg) rotateY(15deg);
+            }
+            40% {
+                opacity: 0.8;
+                filter: blur(20px);
+            }
+            100% {
+                opacity: 1;
+                filter: blur(0);
+                transform: scale(1) translateY(0) rotateX(0) rotateY(0);
+            }
+        }
+
+        .hero-roles {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 40px;
+        }
+
+        .hero-philosophy {
+            text-align: center;
+            padding: 40px 0;
+            opacity: 0;
+            animation: fadeInUp 1.2s ease-out 5s forwards;
+        }
+
+        .philosophy-text {
+            font-size: 0.95rem;
+            line-height: 1.8;
+            color: rgba(255, 255, 255, 0.5);
+            letter-spacing: 0.15em;
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .role-item {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            opacity: 0;
+            animation: fadeInUp 0.8s ease-out forwards;
+        }
+
+        .role-item:nth-child(1) { animation-delay: 4.5s; }
+        .role-item:nth-child(2) { animation-delay: 4.65s; }
+        .role-item:nth-child(3) { animation-delay: 4.8s; }
+
+        .role-tag {
+            font-size: 0.65rem;
+            font-weight: 700;
+            letter-spacing: 0.25em;
+            color: rgba(255, 255, 255, 0.35);
+            text-transform: uppercase;
+            width: 80px;
+        }
+
+        .role-text {
+            font-size: 1.1rem;
+            font-weight: 400;
+            letter-spacing: 0.1em;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .hero-description {
+            max-width: 500px;
+            opacity: 0;
+            animation: fadeInUp 1s ease-out 5s forwards;
+        }
+
+        .hero-description p {
+            font-size: 0.95rem;
+            line-height: 1.8;
+            color: rgba(255, 255, 255, 0.55);
+            letter-spacing: 0.02em;
+        }
+
+        /* Right Column - Stats */
+        .hero-right {
+            padding-top: 20px;
+        }
+
+        .hero-stats {
+            display: flex;
+            flex-direction: column;
+            gap: 35px;
+            text-align: right;
+            opacity: 0;
+            animation: fadeInRight 1.2s ease-out 4.5s forwards;
+        }
+
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .stat-number {
+            font-size: 2.5rem;
+            font-weight: 800;
+            color: white;
+            line-height: 1;
+            font-family: 'Courier New', monospace;
+        }
+
+        .stat-label {
+            font-size: 0.65rem;
+            font-weight: 500;
+            letter-spacing: 0.2em;
+            color: rgba(255, 255, 255, 0.4);
+            text-transform: uppercase;
+        }
+
+        /* Scroll Indicator */
+        .scroll-indicator {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            opacity: 0;
+            animation: fadeInUp 1s ease-out 5.5s forwards;
+        }
+
+        .scroll-line {
+            width: 1px;
+            height: 60px;
+            background: linear-gradient(to bottom, rgba(255, 255, 255, 0.5), transparent);
+            animation: scrollLine 2s ease-in-out infinite;
+        }
+
+        @keyframes scrollLine {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 0.8; }
+        }
+
+        .scroll-text {
+            font-size: 0.6rem;
+            letter-spacing: 0.3em;
+            color: rgba(255, 255, 255, 0.35);
+            text-transform: uppercase;
+            animation: fadeInOut 2s ease-in-out infinite;
+        }
+
+        @keyframes fadeInOut {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 0.7; }
+        }
+
+        /* Section Styles */
+        .section {
+            min-height: 100vh;
+            position: relative;
+            z-index: 1;
+            padding: 120px;
+            display: flex;
+            align-items: center;
+        }
+
+        .section-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .section-header {
+            margin-bottom: 80px;
+        }
+
+        .section-label {
+            font-size: 0.7rem;
+            font-weight: 600;
+            letter-spacing: 0.3em;
+            color: rgba(255, 255, 255, 0.3);
+            text-transform: uppercase;
+            margin-bottom: 20px;
+        }
+
+        .section-title {
+            font-size: clamp(2.5rem, 5vw, 4rem);
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: white;
+            margin-bottom: 15px;
+        }
+
+        .section-subtitle {
+            font-size: 0.95rem;
+            letter-spacing: 0.1em;
+            color: rgba(255, 255, 255, 0.45);
+        }
+
+        /* Info Grid */
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 40px;
+        }
+
+        .info-card {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(20px) saturate(120%) brightness(1.1);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
+            padding: 40px;
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.4s ease;
+        }
+
+        .info-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .info-card h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            letter-spacing: 0.1em;
+            color: white;
+            margin-bottom: 20px;
+        }
+
+        .info-card p {
+            font-size: 0.9rem;
+            line-height: 1.8;
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .info-card ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .contact-info-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .contact-info-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.85rem;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .info-icon {
+            font-size: 1rem;
+            width: 24px;
+        }
+
+        .info-text {
+            flex: 1;
+        }
+
+        .info-card li {
+            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.6);
+            padding: 8px 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        /* Video Gallery - 素材无限循环墙 */
+        .materials-wall-container {
+            width: 100%;
+            overflow: hidden;
+            position: relative;
+            padding: 60px 0;
+            height: 750px;
+        }
+
+        .materials-wall-row {
+            display: flex;
+            gap: 28px;
+            padding: 28px 0;
+            will-change: transform;
+        }
+        
+        .materials-wall-row.second-row {
+            position: absolute;
+            top: 380px;
+            left: 160px;
+            width: 100%;
+        }
+
+        .material-card {
+            width: 280px;
+            height: 280px;
+            border-radius: 16px;
+            overflow: hidden;
+            position: relative;
+            cursor: pointer;
+            flex-shrink: 0;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .material-card:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            z-index: 10;
+        }
+
+        .material-card img, .material-card video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .material-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(to top, rgba(0, 0, 0, 0.8) 0%, transparent 100%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .material-card:hover .material-overlay {
+            opacity: 1;
+        }
+
+        .material-title {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: white;
+            margin-bottom: 5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .material-category {
+            font-size: 0.65rem;
+            letter-spacing: 0.1em;
+            color: rgba(255, 255, 255, 0.5);
+            text-transform: uppercase;
+        }
+
+        /* 素材预览弹窗 */
+        .material-preview-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            z-index: 10000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .material-preview-modal.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        .preview-content {
+            max-width: 90%;
+            max-height: 90%;
+            position: relative;
+        }
+
+        .preview-close {
+            position: absolute;
+            top: -40px;
+            right: 0;
+            font-size: 2rem;
+            color: white;
+            cursor: pointer;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.1);
+            transition: background 0.3s ease;
+        }
+
+        .preview-close:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .preview-media {
+            max-width: 100%;
+            max-height: 80vh;
+            border-radius: 16px;
+        }
+
+        .preview-media img, .preview-media video {
+            max-width: 100%;
+            max-height: 80vh;
+            object-fit: contain;
+            border-radius: 16px;
+        }
+
+        .preview-info {
+            text-align: center;
+            margin-top: 20px;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 0.9rem;
+        }
+
+        /* Contact Section - 潮流海报风格 */
+        .contact-section {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 80px 40px;
+        }
+
+        .contact-poster {
+            width: 100%;
+            max-width: 900px;
+            background: linear-gradient(135deg, rgba(20, 20, 30, 0.95) 0%, rgba(10, 10, 15, 0.98) 100%);
+            border: 2px solid rgba(255, 255, 255, 0.08);
+            border-radius: 24px;
+            padding: 60px 80px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .contact-poster::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(ellipse 50% 30% at 10% 10%, rgba(80, 60, 120, 0.15) 0%, transparent 50%),
+                radial-gradient(ellipse 40% 40% at 90% 90%, rgba(60, 80, 100, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .poster-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 50px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .poster-label {
+            font-size: 0.65rem;
+            font-weight: 700;
+            letter-spacing: 0.4em;
+            color: rgba(255, 255, 255, 0.35);
+            text-transform: uppercase;
+            padding: 8px 16px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 4px;
+        }
+
+        .poster-year {
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 0.3em;
+            color: rgba(255, 255, 255, 0.4);
+            font-family: 'Courier New', monospace;
+        }
+
+        .poster-main {
+            text-align: center;
+            margin-bottom: 60px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .poster-title {
+            font-size: clamp(4rem, 12vw, 8rem);
+            font-weight: 900;
+            letter-spacing: -0.03em;
+            line-height: 0.95;
+            color: white;
+            margin-bottom: 30px;
+            text-transform: uppercase;
+        }
+
+        .poster-title-cn {
+            display: block;
+            font-size: clamp(1.5rem, 4vw, 2.5rem);
+            font-weight: 400;
+            letter-spacing: 0.5em;
+            margin-top: 20px;
+            color: rgba(255, 255, 255, 0.6);
+            text-transform: none;
+        }
+
+        .poster-divider {
+            width: 120px;
+            height: 3px;
+            background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.3) 50%, transparent 100%);
+            margin: 0 auto 30px;
+        }
+
+        .poster-tagline {
+            font-size: 1.1rem;
+            font-weight: 500;
+            letter-spacing: 0.15em;
+            line-height: 1.6;
+            color: rgba(255, 255, 255, 0.5);
+            text-transform: uppercase;
+        }
+
+        .poster-info {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 40px;
+            margin-bottom: 50px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .info-block {
+            text-align: center;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .info-block:hover {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: rgba(255, 255, 255, 0.1);
+            transform: translateY(-5px);
+        }
+
+        .info-label {
+            font-size: 0.65rem;
+            font-weight: 700;
+            letter-spacing: 0.3em;
+            color: rgba(255, 255, 255, 0.4);
+            text-transform: uppercase;
+            margin-bottom: 12px;
+        }
+
+        .info-value {
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.85);
+            letter-spacing: 0.05em;
+        }
+
+        .poster-footer {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .footer-line {
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.1) 50%, transparent 100%);
+        }
+
+        .poster-footer .footer-text {
+            font-size: 0.7rem;
+            font-weight: 500;
+            letter-spacing: 0.2em;
+            color: rgba(255, 255, 255, 0.35);
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .poster-footer .footer-subtitle {
+            font-size: 0.6rem;
+            font-weight: 400;
+            letter-spacing: 0.15em;
+            color: rgba(255, 255, 255, 0.25);
+            margin-top: 8px;
+            white-space: nowrap;
+        }
+
+        /* Footer */
+        .footer {
+            padding: 40px 120px;
+            text-align: center;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            position: relative;
+            z-index: 1;
+        }
+
+        .footer-text {
+            font-size: 0.7rem;
+            letter-spacing: 0.2em;
+            color: rgba(255, 255, 255, 0.25);
+            text-transform: uppercase;
+        }
+
+        /* Animations */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(40px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeInLeft {
+            from {
+                opacity: 0;
+                transform: translateX(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        @keyframes fadeInRight {
+            from {
+                opacity: 0;
+                transform: translateX(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        /* Responsive */
+        @media (max-width: 1024px) {
+            .hero-layout {
+                grid-template-columns: 1fr;
+                gap: 40px;
+                text-align: center;
+            }
+
+            .hero-center {
+                text-align: center;
+            }
+
+            .hero-stats {
+                text-align: center;
+            }
+
+            .hero-section {
+                padding: 40px 20px;
+            }
+
+            .section {
+                padding: 80px 20px;
+            }
+
+            .footer {
+                padding: 30px 20px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .name-title {
+                font-size: clamp(2.5rem, 12vw, 5rem);
+            }
+
+            .video-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Custom Cursor -->
+    <div class="cursor-ring"></div>
+    <div class="cursor-dot"></div>
+
+    <!-- Loading Screen -->
+    <div class="loading-screen" id="loadingScreen">
+        <div class="loader-content">
+            <div class="loader-name">
+                <span>视</span><span>觉</span><span>效</span><span>果</span><span>实</span><span>现</span><span>部</span><span>门</span>
+            </div>
+            <div class="loader-progress"></div>
+            <div class="loader-text">Loading Experience</div>
+            <div class="loader-percent" id="loaderPercent">0%</div>
+        </div>
+    </div>
+
+    <!-- Background Video -->
+    <video class="background-video" id="backgroundVideo" muted loop playsinline>
+        <source src="background-video.mp4" type="video/mp4">
+    </video>
+
+    <!-- Gradient Background -->
+    <div class="gradient-bg"></div>
+
+    <!-- Particles Canvas -->
+    <canvas id="particles-canvas"></canvas>
+
+    <!-- Hero Section -->
+    <section class="hero-section" id="hero">
+        <div class="hero-layout">
+            <div class="hero-left">
+                <div class="hero-meta">
+                    <span class="meta-date" id="current-month-day"></span>
+                    <span class="meta-line"></span>
+                    <span class="meta-year" id="current-year"></span>
+                </div>
+            </div>
+            
+            <div class="hero-center">
+                <p class="hero-kicker">Creative Professional</p>
+                <h1 class="name-title" id="nameTitle">
+                    <span class="name-char" id="char1">秦</span>
+                    <span class="name-char" id="char2">耀</span>
+                    <span class="name-char" id="char3">刚</span>
+                </h1>
+                <p class="name-subtitle">有璟视觉-视效合成组成员</p>
+                <div class="hero-roles">
+                    <p class="role-item">
+                        <span class="role-tag">Visual</span>
+                        <span class="role-text">Effects Compositor</span>
+                    </p>
+                    <p class="role-item">
+                        <span class="role-tag">Motion</span>
+                        <span class="role-text">Design Artist</span>
+                    </p>
+                    <p class="role-item">
+                        <span class="role-tag">3D</span>
+                        <span class="role-text">Generalist</span>
+                    </p>
+                </div>
+                <div class="hero-description">
+                    <p>Crafting cinematic experiences through the art of visual storytelling. Specializing in high-end compositing, motion graphics, and immersive 3D environments.</p>
+                </div>
+            </div>
+            
+            <div class="hero-right">
+                <div class="hero-stats">
+                    <div class="stat-item">
+                        <span class="stat-number">0.8+</span>
+                        <span class="stat-label">Years Experience</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-number">50+</span>
+                        <span class="stat-label">Projects Completed</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-number">-15+</span>
+                        <span class="stat-label">Awards Won</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="hero-philosophy">
+            <p class="philosophy-text">聚焦事务本身，保持客观沟通，摒弃情绪内耗，专注达成目标，分歧可以沟通，内耗就此打住。</p>
+        </div>
+
+        <div class="scroll-indicator">
+            <div class="scroll-line"></div>
+            <p class="scroll-text">Discover My Work</p>
+        </div>
+    </section>
+
+    <!-- About Section -->
+    <section class="section" id="about">
+        <div class="section-content">
+            <div class="section-header">
+                <p class="section-label">01 / About</p>
+                <h2 class="section-title">关于我</h2>
+                <p class="section-subtitle">Crafting Visual Excellence Through Innovation & Precision</p>
+            </div>
+            <div class="info-grid">
+                <div class="info-card">
+                    <h3>个人简介</h3>
+                    <p>视觉特效合成处理，平面处理，专注于创造令人震撼的4399级别雷霆视觉体验。擅长将甲方的创意与我拉跨技术完美结合，打造阿三电影级视觉效果。</p>
+                </div>
+                <div class="info-card">
+                    <h3>联系信息</h3>
+                    <div class="contact-info-list">
+                        <div class="contact-info-item">
+                            <span class="info-icon">🙋♂️</span>
+                            <span class="info-text">中台-秦耀刚</span>
+                        </div>
+                        <div class="contact-info-item">
+                            <span class="info-icon">📅</span>
+                            <span class="info-text">工作周期：周一至周六</span>
+                        </div>
+                        <div class="contact-info-item">
+                            <span class="info-icon">⏰</span>
+                            <span class="info-text">工作时间：12:00-21:00</span>
+                        </div>
+                        <div class="contact-info-item">
+                            <span class="info-icon">📍</span>
+                            <span class="info-text">办公地点：山东省青岛市城阳区春阳路92号29号楼18层</span>
+                        </div>
+                        <div class="contact-info-item">
+                            <span class="info-icon">💼</span>
+                            <span class="info-text">职务：城阳个播运营中心-视觉部-美工组</span>
+                        </div>
+                        <div class="contact-info-item">
+                            <span class="info-icon">📞</span>
+                            <span class="info-text">紧急联系方式：飞书打我电话</span>
+                        </div>
+                        <div class="contact-info-item">
+                            <span class="info-icon">🔄</span>
+                            <span class="info-text">应急处理：找不到我的时候找@申建达</span>
+                        </div>
+                        <div class="contact-info-item">
+                            <span class="info-icon">🎯</span>
+                            <span class="info-text">工作范畴：特效组所有相关业务</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="info-card">
+                    <h3>专业技能</h3>
+                    <ul>
+                        <li>After Effects</li>
+                        <li>Photoshop</li>
+                        <li>Premiere Pro</li>
+                        <li>剪映</li>
+                    </ul>
+                </div>
+                <div class="info-card">
+                    <h3>说点什么</h3>
+                    <p>每一个像素都承载着故事。我相信，优秀的视觉效果不仅要技术精湛，更要能够触动人心，传递情感。</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Works Section -->
+    <section class="section" id="works">
+        <div class="section-content">
+            <div class="section-header">
+                <p class="section-label">02 / Works</p>
+                <h2 class="section-title">素材速览</h2>
+                <p class="section-subtitle">Selected Projects & Showreels</p>
+            </div>
+            <div class="materials-wall-container">
+                <div class="materials-wall-row" id="materialsWallTop">
+                    <!-- 第一排素材卡片 -->
+                </div>
+                <div class="materials-wall-row second-row" id="materialsWallBottom">
+                    <!-- 第二排素材卡片（错缝排列） -->
+                </div>
+            </div>
+            
+            <!-- 素材预览弹窗 -->
+            <div class="material-preview-modal" id="previewModal">
+                <div class="preview-content">
+                    <div class="preview-close" id="previewClose">×</div>
+                    <div class="preview-media" id="previewMedia"></div>
+                    <div class="preview-info" id="previewInfo"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Contact Section - 潮流海报风格 -->
+    <section class="section contact-section" id="contact">
+        <div class="contact-poster">
+            <div class="poster-header">
+                <div class="poster-label">CONTACT</div>
+                <div class="poster-year">2026</div>
+            </div>
+            
+            <div class="poster-main">
+                <h2 class="poster-title">LET'S<br>CONNECT<br><span class="poster-title-cn">如果你要联系我</span></h2>
+                <div class="poster-divider"></div>
+                <p class="poster-tagline">READY TO CREATE<br>SOMETHING AMAZING?</p>
+            </div>
+            
+            <div class="poster-info">
+                <div class="info-block">
+                    <div class="info-label">EMAIL</div>
+                    <div class="info-value">qyg20031001@foxmail.com</div>
+                </div>
+                <div class="info-block">
+                    <div class="info-label">PHONE</div>
+                    <div class="info-value">135-9673-5986</div>
+                </div>
+                <div class="info-block">
+                    <div class="info-label">LOCATION</div>
+                    <div class="info-value">青岛 · 城阳</div>
+                </div>
+            </div>
+            
+            <div class="poster-footer">
+                <div class="footer-line"></div>
+                <div class="footer-text">秦耀刚 · 视觉特效合成师</div>
+                <div class="footer-subtitle">有璟视觉-视效合成组成员</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <p class="footer-text">© 2026 Qin Yaogang. All Rights Reserved.</p>
+    </footer>
+
+    <script>
+        // ==========================================
+        // Loading Screen Animation
+        // ==========================================
+        function initLoadingScreen() {
+            const loadingScreen = document.getElementById('loadingScreen');
+            const loaderPercent = document.getElementById('loaderPercent');
+            
+            let progress = 0;
+            const interval = setInterval(() => {
+                progress += Math.random() * 10 + 3; // 减慢加载速度
+                if (progress >= 100) {
+                    progress = 100;
+                    clearInterval(interval);
+                    
+                    setTimeout(() => {
+                        loadingScreen.classList.add('hidden');
+                        
+                        // 视频延迟1秒播放
+                        setTimeout(() => {
+                            const video = document.getElementById('backgroundVideo');
+                            if (video) {
+                                video.play().catch(() => {});
+                            }
+                        }, 1000);
+                        
+                        // 名字动画延迟1秒开始（加快名字出现）
+                        setTimeout(() => {
+                            animateName();
+                        }, 1000);
+                    }, 500); // 延长加载完成后的停留时间
+                }
+                loaderPercent.textContent = Math.floor(progress) + '%';
+            }, 120); // 减慢进度更新频率
+        }
+
+        // ==========================================
+        // Name Animation - Left to Right
+        // ==========================================
+        function animateName() {
+            const chars = document.querySelectorAll('.name-char');
+            chars.forEach((char, index) => {
+                setTimeout(() => {
+                    char.classList.add('animate');
+                }, index * 200);
+            });
+        }
+
+        // ==========================================
+        // Dynamic Date Display
+        // ==========================================
+        function initDate() {
+            const now = new Date();
+            const month = now.getMonth() + 1;
+            const day = now.getDate();
+            const year = now.getFullYear();
+            
+            document.getElementById('current-month-day').textContent = month + '.' + day;
+            document.getElementById('current-year').textContent = year.toString();
+        }
+
+        // ==========================================
+        // Custom Cursor
+        // ==========================================
+        function initCursor() {
+            const cursorDot = document.querySelector('.cursor-dot');
+            const cursorRing = document.querySelector('.cursor-ring');
+            
+            let mouseX = 0, mouseY = 0;
+            let ringX = 0, ringY = 0;
+            let prevX = 0, prevY = 0;
+            let velocityX = 0, velocityY = 0;
+            let currentDotSize = 8;
+            let dotTargetX = 0;
+            let dotTargetY = 0;
+            let dotCurrentX = 0;
+            let dotCurrentY = 0;
+
+            document.addEventListener('mousemove', (e) => {
+                // 计算速度
+                velocityX = Math.abs(e.clientX - prevX);
+                velocityY = Math.abs(e.clientY - prevY);
+                prevX = e.clientX;
+                prevY = e.clientY;
+
+                mouseX = e.clientX;
+                mouseY = e.clientY;
+                dotTargetX = e.clientX;
+                dotTargetY = e.clientY;
+            });
+            
+            function animate() {
+                requestAnimationFrame(animate);
+
+                // 外圈跟随
+                const totalVelocity = velocityX + velocityY;
+                const followSpeed = Math.min(0.6, Math.max(0.15, 0.15 + totalVelocity * 0.005));
+                
+                ringX += (mouseX - ringX) * followSpeed;
+                ringY += (mouseY - ringY) * followSpeed;
+                cursorRing.style.left = ringX + 'px';
+                cursorRing.style.top = ringY + 'px';
+
+                // 内点跟随（几乎无延迟）
+                dotCurrentX += (dotTargetX - dotCurrentX) * 0.8;
+                dotCurrentY += (dotTargetY - dotCurrentY) * 0.8;
+                cursorDot.style.left = dotCurrentX + 'px';
+                cursorDot.style.top = dotCurrentY + 'px';
+
+                // 圆点大小变化
+                const targetDotSize = Math.max(6, 18 - totalVelocity * 0.08);
+                const dotEase = targetDotSize < currentDotSize ? 0.25 : 0.04;
+                currentDotSize += (targetDotSize - currentDotSize) * dotEase;
+                cursorDot.style.width = currentDotSize + 'px';
+                cursorDot.style.height = currentDotSize + 'px';
+
+                // 速度衰减
+                velocityX *= 0.95;
+                velocityY *= 0.95;
+            }
+            animate();
+
+            document.querySelectorAll('a, .video-card, .info-card, .contact-item, .play-button').forEach(el => {
+                el.addEventListener('mouseenter', () => cursorRing.classList.add('hover'));
+                el.addEventListener('mouseleave', () => cursorRing.classList.remove('hover'));
+            });
+        }
+
+        // ==========================================
+        // Three.js Particle System
+        // ==========================================
+        function initParticles() {
+            const canvas = document.getElementById('particles-canvas');
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+            const particlesGeometry = new THREE.BufferGeometry();
+            const particlesCount = 2000;
+            const positions = new Float32Array(particlesCount * 3);
+
+            for (let i = 0; i < particlesCount; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * 4000;
+                positions[i * 3 + 1] = (Math.random() - 0.5) * 4000;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 4000;
+            }
+
+            particlesGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+            const particlesMaterial = new THREE.PointsMaterial({
+                color: 0xffffff,
+                size: 0.005,
+                transparent: true,
+                opacity: 0.4
+            });
+
+            const particles = new THREE.Points(particlesGeometry, particlesMaterial);
+            scene.add(particles);
+
+            camera.position.z = 150;
+
+            function animate() {
+                requestAnimationFrame(animate);
+                particles.rotation.y += 0.0002;
+                renderer.render(scene, camera);
+            }
+            animate();
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        // ==========================================
+        // Magnetic Text Effect
+        // ==========================================
+        function initMagneticText() {
+            const magneticElements = document.querySelectorAll('.name-char');
+            
+            magneticElements.forEach(el => {
+                const chars = el.querySelectorAll('.name-char');
+                if (chars.length === 0) return;
+
+                el.addEventListener('mousedown', (e) => {
+                    const char = e.target;
+                    if (char.classList.contains('name-char')) {
+                        char.style.transform = 'translate(0, 0) scale(1.6)';
+                        char.style.transition = 'transform 0.15s cubic-bezier(0.16, 1, 0.3, 1)';
+                    }
+                });
+
+                el.addEventListener('mouseup', () => {
+                    chars.forEach(char => {
+                        char.style.transform = 'translate(0, 0) scale(1)';
+                        char.style.transition = 'transform 0.3s cubic-bezier(0.16, 1, 0.3, 1)';
+                    });
+                });
+
+                el.addEventListener('mouseleave', () => {
+                    chars.forEach(char => {
+                        char.style.transform = 'translate(0, 0) scale(1)';
+                        char.style.transition = 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)';
+                    });
+                });
+
+                el.addEventListener('mousemove', (e) => {
+                    chars.forEach(char => {
+                        const charRect = char.getBoundingClientRect();
+                        const charCenterX = charRect.left + charRect.width / 2;
+                        const charCenterY = charRect.top + charRect.height / 2;
+
+                        const distanceX = e.clientX - charCenterX;
+                        const distanceY = e.clientY - charCenterY;
+                        const distance = Math.sqrt(distanceX * distanceX + distanceY * distanceY);
+                        
+                        const maxDistance = 200;
+                        if (distance < maxDistance) {
+                            const intensity = (1 - distance / maxDistance);
+                            const scale = 1 + intensity * 0.3;
+                            const translateX = distanceX * intensity * 0.15;
+                            const translateY = distanceY * intensity * 0.15;
+                            
+                            char.style.transform = `translate(${translateX}px, ${translateY}px) scale(${scale})`;
+                            char.style.transition = 'transform 0.15s ease-out';
+                        } else {
+                            char.style.transform = 'translate(0, 0) scale(1)';
+                        }
+                    });
+                });
+            });
+        }
+
+        // ==========================================
+        // Video Control on Scroll
+        // ==========================================
+        function initVideoScrollControl() {
+            const video = document.getElementById('backgroundVideo');
+            const heroSection = document.getElementById('hero');
+            let isPlaying = false;
+            let targetOpacity = 0.8;
+            let currentOpacity = 0.8;
+            let targetBrightness = 0.5;
+            let currentBrightness = 0.5;
+
+            function updateVideoState() {
+                const heroRect = heroSection.getBoundingClientRect();
+                const windowHeight = window.innerHeight;
+                
+                // 计算英雄区域在视口中的比例
+                const overlapTop = Math.max(0, windowHeight - heroRect.top);
+                const overlapBottom = Math.max(0, heroRect.bottom);
+                const visibleHeight = Math.min(overlapTop, overlapBottom, heroRect.height);
+                const visibilityRatio = visibleHeight / windowHeight;
+                
+                // 完全离开时视频变透明，显示下面的渐变背景
+                targetOpacity = visibilityRatio;
+                targetBrightness = 0.3 + visibilityRatio * 0.2;
+                
+                // 当英雄区域完全离开视口时暂停视频
+                if (visibilityRatio < 0.05 && isPlaying) {
+                    video.pause();
+                    isPlaying = false;
+                }
+                // 当英雄区域重新进入视口时播放视频
+                else if (visibilityRatio > 0.4 && !isPlaying) {
+                    video.currentTime = 0;
+                    video.play().then(() => {
+                        isPlaying = true;
+                    }).catch(() => {
+                        isPlaying = false;
+                    });
+                }
+            }
+
+            function animateVideo() {
+                requestAnimationFrame(animateVideo);
+                currentOpacity += (targetOpacity - currentOpacity) * 0.08;
+                currentBrightness += (targetBrightness - currentBrightness) * 0.08;
+                video.style.opacity = currentOpacity;
+                video.style.filter = `brightness(${currentBrightness})`;
+            }
+
+            window.addEventListener('scroll', updateVideoState);
+            updateVideoState();
+            animateVideo();
+        }
+
+        // ==========================================
+        // Smooth Scroll Animation
+        // ==========================================
+        function initScrollAnimation() {
+            const sections = document.querySelectorAll('.section');
+            
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.style.opacity = '1';
+                        entry.target.style.transform = 'translateY(0)';
+                    }
+                });
+            }, {
+                threshold: 0.1,
+                rootMargin: '0px 0px -50px 0px'
+            });
+
+            sections.forEach(section => {
+                section.style.opacity = '0';
+                section.style.transform = 'translateY(50px)';
+                section.style.transition = 'opacity 1s ease-out, transform 1s ease-out';
+                observer.observe(section);
+            });
+        }
+
+        // ==========================================
+        // Load Materials Dynamically - 无限循环滚动墙
+        // ==========================================
+        let scrollSpeed = 1; // 滚动速度
+        let targetSpeed = 1; // 目标速度
+        let currentTranslateX = 0; // 当前位置
+        let isHovering = false; // 是否悬停
+        let animationId = null; // 动画ID
+
+        function loadMaterials() {
+            console.log('[DEBUG] 开始加载素材');
+            const wallTop = document.getElementById('materialsWallTop');
+            const wallBottom = document.getElementById('materialsWallBottom');
+            const modal = document.getElementById('previewModal');
+            const previewMedia = document.getElementById('previewMedia');
+            const previewInfo = document.getElementById('previewInfo');
+            const previewClose = document.getElementById('previewClose');
+            
+            console.log('[DEBUG] wallTop:', wallTop);
+            console.log('[DEBUG] wallBottom:', wallBottom);
+            
+            // 直接定义素材列表（硬编码，避免API请求问题）
+            const materials = [
+                { name: '12345.mp4', path: '/abc/12345.mp4', type: 'video' },
+                { name: '月赛冠军依恋.mp4', path: '/abc/月赛冠军依恋.mp4', type: 'video' },
+                { name: '48d49bff-307b-40ab-acaf-567ac6e3d9e3.png', path: '/abc/48d49bff-307b-40ab-acaf-567ac6e3d9e3.png', type: 'image' },
+                { name: '8055cbeb-e5cf-4777-9a35-d6ca0bd541b8.png', path: '/abc/8055cbeb-e5cf-4777-9a35-d6ca0bd541b8.png', type: 'image' },
+                { name: '9ced336c-da98-4647-ab51-8525024eb431.png', path: '/abc/9ced336c-da98-4647-ab51-8525024eb431.png', type: 'image' },
+                { name: 'b479befc-d327-4386-a96a-94595fca4921.png', path: '/abc/b479befc-d327-4386-a96a-94595fca4921.png', type: 'image' },
+                { name: 'jimeng-2026-05-29-3217-按照图片1图片2风格进行标题字体设计：承蒙厚爱，不负相遇.png', path: '/abc/jimeng-2026-05-29-3217-按照图片1图片2风格进行标题字体设计：承蒙厚爱，不负相遇.png', type: 'image' },
+                { name: '5秒花瓣粒子倒计时视频制作 (1).png', path: '/abc/5秒花瓣粒子倒计时视频制作 (1).png', type: 'image' },
+                { name: '进步之星.png', path: '/abc/进步之星.png', type: 'image' }
+            ];
+            
+            // 清空墙壁
+            wallTop.innerHTML = '';
+            wallBottom.innerHTML = '';
+            
+            // 确保有足够的素材用于双排显示（复制素材）
+            const expandedMaterials = expandMaterials(materials, 12);
+            
+            // 创建卡片的辅助函数
+            function createCard(material) {
+                const card = document.createElement('div');
+                card.className = 'material-card';
+                card.dataset.path = material.path;
+                card.dataset.name = material.name;
+                card.dataset.type = material.type;
+                
+                console.log('[DEBUG] 创建卡片:', material.name, ', 路径:', material.path);
+                
+                if (material.type === 'video') {
+                    card.innerHTML = `
+                        <div class="video-placeholder">
+                            <video src="${material.path}" muted loop playsinline onloadeddata="this.play()"></video>
+                            <div class="play-icon">▶</div>
+                        </div>
+                        <div class="material-overlay">
+                            <p class="material-title">${material.name}</p>
+                            <p class="material-category">视频素材</p>
+                        </div>
+                    `;
+                } else {
+                    const imageWrapper = document.createElement('div');
+                    imageWrapper.className = 'image-wrapper';
+                    const img = document.createElement('img');
+                    img.src = material.path;
+                    img.alt = material.name;
+                    img.loading = 'lazy';
+                    img.onerror = function() {
+                        this.style.display = 'none';
+                        imageWrapper.innerHTML = '<div style="width:100%;height:100%;background:linear-gradient(135deg,rgba(255,255,255,0.05),rgba(255,255,255,0.1));display:flex;align-items:center;justify-content:center;"><span style="color:rgba(255,255,255,0.3);font-size:0.9rem;">' + material.name + '</span></div>';
+                    };
+                    imageWrapper.appendChild(img);
+                    card.appendChild(imageWrapper);
+                    
+                    const overlay = document.createElement('div');
+                    overlay.className = 'material-overlay';
+                    overlay.innerHTML = `<p class="material-title">${material.name}</p><p class="material-category">图片素材</p>`;
+                    card.appendChild(overlay);
+                }
+                
+                // 点击卡片预览
+                card.addEventListener('click', () => {
+                    openPreview(material);
+                });
+                
+                return card;
+            }
+            
+            // 分割素材到两排（错缝排列）
+            const topRow = expandedMaterials.filter((_, index) => index % 2 === 0);
+            const bottomRow = expandedMaterials.filter((_, index) => index % 2 === 1);
+            
+            // 为了无缝循环，复制素材
+            const topRowExtended = [...topRow, ...topRow];
+            const bottomRowExtended = [...bottomRow, ...bottomRow];
+            
+            // 填充第一排
+            topRowExtended.forEach(material => {
+                const card = createCard(material);
+                console.log('[DEBUG] 添加卡片:', material.name);
+                wallTop.appendChild(card);
+            });
+            
+            // 填充第二排
+            bottomRowExtended.forEach(material => {
+                const card = createCard(material);
+                console.log('[DEBUG] 添加卡片:', material.name);
+                wallBottom.appendChild(card);
+            });
+            
+            console.log('[DEBUG] 卡片添加完成，第一排:', wallTop.children.length, '张，第二排:', wallBottom.children.length, '张');
+            
+            // 鼠标悬停减速（应用到容器）
+            const container = document.querySelector('.materials-wall-container');
+            container.addEventListener('mouseenter', () => {
+                isHovering = true;
+                targetSpeed = 0;
+            });
+            
+            // 鼠标离开恢复移动
+            container.addEventListener('mouseleave', () => {
+                isHovering = false;
+                targetSpeed = 0.08; // 非常慢的滚动速度
+            });
+            
+            // 启动滚动动画
+            startScrollAnimation(topRow.length, bottomRow.length);
+            
+            // 预览弹窗功能
+            function openPreview(material) {
+                modal.classList.add('active');
+                
+                if (material.type === 'video') {
+                    previewMedia.innerHTML = `<video src="${material.path}" controls autoplay style="max-width: 100%; max-height: 80vh;"></video>`;
+                } else {
+                    previewMedia.innerHTML = `<img src="${material.path}" alt="${material.name}" style="max-width: 100%; max-height: 80vh;">`;
+                }
+                
+                previewInfo.textContent = material.name;
+            }
+            
+            // 关闭预览
+            previewClose.addEventListener('click', () => {
+                modal.classList.remove('active');
+                previewMedia.innerHTML = '';
+            });
+            
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    modal.classList.remove('active');
+                    previewMedia.innerHTML = '';
+                }
+            });
+        }
+        
+        // 扩展素材数组到指定数量（循环复制）
+        function expandMaterials(materials, targetCount) {
+            const result = [];
+            for (let i = 0; i < targetCount; i++) {
+                result.push(materials[i % materials.length]);
+            }
+            return result;
+        }
+        
+        // 启动滚动动画
+        function startScrollAnimation(topCount, bottomCount) {
+            const wallTop = document.getElementById('materialsWallTop');
+            const wallBottom = document.getElementById('materialsWallBottom');
+            const cardWidth = 280 + 20; // 卡片宽度 + gap
+            const topTotalWidth = topCount * cardWidth;
+            const bottomTotalWidth = bottomCount * cardWidth;
+            
+            function animate() {
+                // 平滑过渡速度（更慢的速度）
+                scrollSpeed += (targetSpeed - scrollSpeed) * 0.02;
+                
+                // 更新位置
+                currentTranslateX -= scrollSpeed;
+                
+                // 无缝循环：当滚动完一组卡片时，重置位置
+                if (currentTranslateX <= -topTotalWidth) {
+                    currentTranslateX = 0;
+                }
+                
+                // 应用位移到两排
+                wallTop.style.transform = `translateX(${currentTranslateX}px)`;
+                wallBottom.style.transform = `translateX(${currentTranslateX}px)`;
+                
+                // 继续动画
+                animationId = requestAnimationFrame(animate);
+            }
+            
+            animate();
+        }
+
+        // ==========================================
+        // Initialize Everything
+        // ==========================================
+        document.addEventListener('DOMContentLoaded', () => {
+            initLoadingScreen();
+            initDate();
+            initCursor();
+            initParticles();
+            initMagneticText();
+            initVideoScrollControl();
+            initScrollAnimation();
+            
+            // 延迟加载素材，确保DOM完全加载
+            setTimeout(() => {
+                console.log('[DEBUG] DOMContentLoaded完成，开始调用loadMaterials');
+                loadMaterials(); // 加载素材
+            }, 500);
+        });
+    </script>
+</body>
+</html>
